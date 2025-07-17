@@ -10,8 +10,12 @@
 #include "mbedtls/ctr_drbg.h"
 #include "mbedtls/md.h"
 
-// This is our Python-callable function.
-static mp_obj_t fastrsa_sign(size_t n_args, const mp_obj_t *args) {
+#ifndef STATIC
+#define STATIC static
+#endif
+
+// The Python-callable function.
+STATIC mp_obj_t fastrsa_sign(size_t n_args, const mp_obj_t *args) {
     // We expect 6 arguments: message, n, e, d, p, q
     mp_obj_t message_obj = args[0];
     mp_obj_t n_obj = args[1];
@@ -36,7 +40,6 @@ static mp_obj_t fastrsa_sign(size_t n_args, const mp_obj_t *args) {
     ret = mbedtls_ctr_drbg_seed(&ctr_drbg, mbedtls_entropy_func, &entropy,
                                (const unsigned char *)pers, strlen(pers));
     if (ret != 0) {
-        // FIX: Use MP_ERROR_TEXT to wrap the error message string
         mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("mbedtls: Failed to seed RNG"));
     }
 
@@ -66,10 +69,13 @@ static mp_obj_t fastrsa_sign(size_t n_args, const mp_obj_t *args) {
     unsigned char signature_buf[MBEDTLS_MPI_MAX_SIZE];
     size_t key_len = mbedtls_rsa_get_len(&rsa);
 
-    // FIX: Corrected the function call for older mbedtls APIs
-    ret = mbedtls_rsa_rsassa_pkcs1_v15_sign(&rsa, mbedtls_ctr_drbg_random, &ctr_drbg,
-                                            MBEDTLS_RSA_SIGN, MBEDTLS_MD_SHA256,
-                                            32, hash, signature_buf);
+    ret = mbedtls_rsa_rsassa_pkcs1_v15_sign(&rsa, 
+                                            mbedtls_ctr_drbg_random, 
+                                            &ctr_drbg,
+                                            MBEDTLS_MD_SHA256,
+                                            32,
+                                            hash,
+                                            signature_buf);
     if (ret != 0) {
         mbedtls_rsa_free(&rsa);
         mp_raise_msg(&mp_type_ValueError, MP_ERROR_TEXT("mbedtls: Signing failed"));
@@ -81,13 +87,13 @@ static mp_obj_t fastrsa_sign(size_t n_args, const mp_obj_t *args) {
 
     return mp_obj_new_bytes(signature_buf, key_len);
 }
-static MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(fastrsa_sign_obj, 6, 6, fastrsa_sign);
+STATIC MP_DEFINE_CONST_FUN_OBJ_VAR_BETWEEN(fastrsa_sign_obj, 6, 6, fastrsa_sign);
 
-static const mp_rom_map_elem_t fastrsa_module_globals_table[] = {
+STATIC const mp_rom_map_elem_t fastrsa_module_globals_table[] = {
     { MP_ROM_QSTR(MP_QSTR___name__), MP_ROM_QSTR(MP_QSTR_fastrsa) },
     { MP_ROM_QSTR(MP_QSTR_sign), MP_ROM_PTR(&fastrsa_sign_obj) },
 };
-static MP_DEFINE_CONST_DICT(fastrsa_module_globals, fastrsa_module_globals_table);
+STATIC MP_DEFINE_CONST_DICT(fastrsa_module_globals, fastrsa_module_globals_table);
 
 const mp_obj_module_t fastrsa_user_cmodule = {
     .base = { &mp_type_module },
